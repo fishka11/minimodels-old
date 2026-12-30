@@ -149,7 +149,7 @@ export const MODEL_WITH_SIBLINGS_QUERY = defineQuery(`
     hairType,
     "siblings": {
       "prev": *[_type == "model"
-        && category->title == ^.category->title
+        && category._ref == ^.category._ref
         && active == true
         && defined(contractDate)
         && dateTime(contractDate + "T00:00:00Z") > dateTime($cutoffDate)
@@ -174,7 +174,7 @@ export const MODEL_WITH_SIBLINGS_QUERY = defineQuery(`
       },
       
       "next": *[_type == "model"
-        && category->title == ^.category->title
+        && category._ref == ^.category._ref
         && active == true
         && defined(contractDate)
         && dateTime(contractDate + "T00:00:00Z") > dateTime($cutoffDate)

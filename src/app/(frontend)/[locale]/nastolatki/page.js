@@ -14,60 +14,50 @@ import { urlFor } from "@/sanity/lib/image";
 // BLOKADA SSR — wymusza SSG/ISR
 export const dynamic = "error";
 
-// ISR fallback w sekundach
-// export const revalidate = 3600;
-
-// Module-level cache przechowujący dane pobrane podczas builda (klucz: locale)
-const CATEGORY_CACHE = new Map();
-
 // -------------------------------------------------------
-// generateStaticParams
+// generateStaticParams (osobne strony dla /pl i /en)
 // -------------------------------------------------------
 export async function generateStaticParams() {
-  await Promise.all(
-    LOCALES.map(async (locale) => {
-      try {
-        const data = await sanityFetch({
-          query: TEENS_WITH_CATEGORY_QUERY,
-          params: { cutoffDate: getCutoffDate(), locale },
-          revalidate: 3600,
-          tags: ["category:nastolatki"],
-        });
-
-        CATEGORY_CACHE.set(locale, {
-          models: data?.models || [],
-          categoryInfo: data?.categoryInfo || null,
-        });
-      } catch (err) {
-        CATEGORY_CACHE.set(locale, { models: [], categoryInfo: null });
-      }
-    }),
-  );
-
   return LOCALES.map((locale) => ({ locale }));
 }
 
 // -------------------------------------------------------
-// Bezpieczne getData z cache i fallbackiem
+// Pobieranie danych z cache na czas pojedynczego renderu
 // -------------------------------------------------------
 export const getData = cache(async (locale) => {
-  const cached = CATEGORY_CACHE.get(locale);
-  if (cached) return cached;
-
   const data = await sanityFetch({
     query: TEENS_WITH_CATEGORY_QUERY,
     params: { cutoffDate: getCutoffDate(), locale },
     tags: ["category:nastolatki"],
   });
 
-  const result = {
+  return {
     models: data?.models || [],
     categoryInfo: data?.categoryInfo || null,
   };
-
-  CATEGORY_CACHE.set(locale, result);
-  return result;
 });
+
+// -------------------------------------------------------
+// Metadata
+// -------------------------------------------------------
+export async function generateMetadata({ params }) {
+  const { locale } = await params;
+
+  if (!LOCALES.includes(locale)) return {};
+
+  const { categoryInfo } = await getData(locale);
+  const seo = categoryInfo?.seo || {};
+
+  return {
+    title:
+      seo?.[locale]?.title ??
+      (locale === "pl"
+        ? "Nastolatki do reklam i sesji zdjęciowych | MiniModels"
+        : "Teens for commercials and photo shoots | MiniModels"),
+    description: seo?.[locale]?.description ?? "",
+    keywords: seo?.[locale]?.keywords ?? "",
+  };
+}
 
 // -------------------------------------------------------
 // Strona
@@ -84,9 +74,7 @@ export default async function TeensPage({ params }) {
 
   const nameColor = NameColorSwitcher("nastolatki");
 
-  const data = await getData(locale);
-  const models = data?.models;
-  const category = data?.categoryInfo;
+  const { models, categoryInfo: category } = await getData(locale);
 
   const bgImage = category?.bgImage
     ? urlFor(category.bgImage).auto("format").quality(80).url()

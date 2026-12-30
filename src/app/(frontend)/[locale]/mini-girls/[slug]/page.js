@@ -11,30 +11,36 @@ import { Model } from "@/components/model";
 import { LOCALES } from "@/lib/locales";
 import { cache } from "react";
 
-// 🔒 BLOKADA SSR — wymusza SSG/ISR
+const CATEGORY_TITLE = "mini-girls";
+
+// BLOKADA SSR — wymusza SSG/ISR
 export const dynamic = "error";
 
-// ⏱ ISR fallback (bezpieczne)
-// export const revalidate = 3600;
-
-export const getData = cache(async (slug) => {
-  const cutoffDate = new Date();
-  cutoffDate.setFullYear(cutoffDate.getFullYear() - 1);
-
+// -------------------------------------------------------
+// Pobieranie danych z deduplikacją w ramach jednego renderu
+// -------------------------------------------------------
+const getData = cache(async (slug) => {
   const data = await sanityFetch({
     query: MODEL_WITH_SIBLINGS_QUERY,
     params: { slug, cutoffDate: getCutoffDate() },
-    revalidate: 3600,
-    tags: [`model:${slug}`, `category:mini-girls`],
+    revalidate: false,
+    tags: [`model:${slug}`, `category:${CATEGORY_TITLE}`],
   });
 
-  return data;
+  return data || null;
 });
 
+// -------------------------------------------------------
+// generateStaticParams
+// -------------------------------------------------------
 export async function generateStaticParams() {
-  const models = await sanityFetch({ query: ALL_MINIGIRLS_SLUGS_QUERY });
+  const models = await sanityFetch({
+    query: ALL_MINIGIRLS_SLUGS_QUERY,
+    revalidate: false,
+    tags: [`category:${CATEGORY_TITLE}`],
+  });
 
-  return models.flatMap(({ slug }) =>
+  return (models || []).flatMap(({ slug }) =>
     LOCALES.map((locale) => ({ locale, slug })),
   );
 }
@@ -45,24 +51,26 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { locale, slug } = await params;
 
-  // const model = await getData(slug);
+  if (!LOCALES.includes(locale)) return {};
+
+  const model = await getData(slug);
 
   const t = {
     pl: {
-      title: "Mała dziewczynka do reklam i sesji zdjęciowych | MiniModels",
-      // title:
-      //   `${model?.name} - dziewczynka do reklam i sesji zdjęciowych | MiniModels` ||
-      //   "Dziewczynka do reklam i sesji zdjęciowych | MiniModels",
+      // title: "Mała dziewczynka do reklam i sesji zdjęciowych | MiniModels",
+      title:
+        `${model?.name} - dziewczynka do reklam i sesji zdjęciowych | MiniModels` ||
+        "Dziewczynka do reklam i sesji zdjęciowych | MiniModels",
       description:
         "Oferujemy szeroką bazę dziewczynek - modelek, które spełnią oczekiwania nawet najbardziej wymagających klientów. Skontaktuj się z nami, aby znaleźć idealną dziewczynkę do swojego projektu i stworzyć niezapomniane kampanie reklamowe z udziałem naszych młodych talentów.",
       keywords:
         "dziewczynka do reklam,modelka dziecięca,dziewczynka do sesji zdjęciowych,dziecięcy modeling,dziewczynka do kampanii reklamowych,reklamy z dziećmi,mała modelka,dziewczynka do katalogów,dziecko do reklam telewizyjnych,dziecięca agencja modelingowa,młoda aktorka,Mini Girl",
     },
     en: {
-      title: "Mini-girl for commercials and photo shoots | MiniModels",
-      // title:
-      //   `${model?.name} - a mini-girl for commercials and photo shoots | MiniModels` ||
-      //   "A mini-girl for commercials and photo shoots | MiniModels",
+      // title: "Mini-girl for commercials and photo shoots | MiniModels",
+      title:
+        `${model?.name} - a mini-girl for commercials and photo shoots | MiniModels` ||
+        "A mini-girl for commercials and photo shoots | MiniModels",
       description:
         "We offer a wide range of models who will meet the expectations of even the most demanding clients. Contact us to find the perfect model for your project and create unforgettable advertising campaigns featuring our young talents.",
       keywords:
