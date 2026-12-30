@@ -13,49 +13,24 @@ import Image from "next/image";
 // BLOKADA SSR — wymusza SSG/ISR
 export const dynamic = "error";
 
-// ISR fallback w sekundach (1 godzina)
-// export const revalidate = 3600;
-
-// Module-level cache przechowujący dane pobrane podczas builda (klucz: locale)
-const PAGE_CACHE = new Map();
-
 // -------------------------------------------------------
-// Prefetch danych podczas builda dla wszystkich locale
+// generateStaticParams (osobne strony dla /pl i /en)
 // -------------------------------------------------------
 export async function generateStaticParams() {
-  await Promise.all(
-    LOCALES.map(async (locale) => {
-      try {
-        const data = await sanityFetch({
-          query: CONTACT_PAGE_QUERY_WITH_TEAM,
-          revalidate: 86400,
-          tags: ["contactPage"],
-        });
-
-        PAGE_CACHE.set(locale, data || null);
-      } catch (err) {
-        PAGE_CACHE.set(locale, null);
-      }
-    }),
-  );
-
   return LOCALES.map((locale) => ({ locale }));
 }
 
 // -------------------------------------------------------
-// Bezpieczne getData z cache i fallbackiem
+// Pobieranie danych z deduplikacją w ramach jednego renderu
 // -------------------------------------------------------
-export const getData = cache(async (locale) => {
-  const cached = PAGE_CACHE.get(locale);
-  if (cached) return cached;
-
+const getData = cache(async (locale) => {
   const data = await sanityFetch({
     query: CONTACT_PAGE_QUERY_WITH_TEAM,
     params: { locale },
-    tags: ["contactPage"],
+    revalidate: false,
+    tags: ["contactPage", "teamSection"],
   });
 
-  PAGE_CACHE.set(locale, data || null);
   return data || null;
 });
 
@@ -63,16 +38,20 @@ export const getData = cache(async (locale) => {
 // Metadata
 // -------------------------------------------------------
 export async function generateMetadata({ params }) {
-  const resolvedParams = await params;
-  const { locale } = resolvedParams;
+const { locale } = await params;
 
-  const data = PAGE_CACHE.get(locale) || (await getData(locale));
+  if (!LOCALES.includes(locale)) return {};
+
+  const data = await getData(locale);
   const seo = data?.seo || {};
 
   return {
-    title: seo?.[locale]?.title ?? seo?.title ?? "MiniModels",
-    description: seo?.[locale]?.description ?? seo?.description ?? "",
-    keywords: seo?.[locale]?.keywords ?? seo?.keywords ?? "",
+    title: seo?.[locale]?.title ?? "MiniModels" ??
+          (locale === "pl"
+        ? "Kontakt | MiniModels"
+        : "Contact | MiniModels"),
+    description: seo?.[locale]?.description ?? "",
+    keywords: seo?.[locale]?.keywords ?? "",
   };
 }
 

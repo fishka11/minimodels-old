@@ -14,14 +14,14 @@ export async function sanityFetch({
   params = {},
   revalidate = 3600, // default revalidation time in seconds
   useCdn = true,
-  // tags = [],
+  tags = [],
 }) {
   return client.fetch(query, params, {
     useCdn,
     next: {
-      // revalidate: tags.length ? false : revalidate, // for simple, time-based revalidation
-      // tags, // for tag-based revalidation
-      revalidate,
+      revalidate: tags.length ? false : revalidate, // for simple, time-based revalidation
+      tags, // for tag-based revalidation
+      // revalidate,
     },
   });
 }
